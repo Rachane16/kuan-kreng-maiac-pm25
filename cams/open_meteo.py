@@ -177,7 +177,7 @@ def publish(payload, target):
     # Retrieval time alone must not create an unchanged-data commit.
     target = Path(target)
     old = json.loads(target.read_text(encoding="utf-8")) if target.exists() else {}
-    content = lambda p: json.dumps({k: v for k, v in p.items() if k not in ("retrieved_at_utc", "content_sha256")}, sort_keys=True, separators=(",", ":"))
+    content = lambda p: json.dumps({k: v for k, v in p.items() if k not in ("retrieved_at_utc", "retrieval_started_at_utc", "content_sha256")}, sort_keys=True, separators=(",", ":"))
     payload["content_sha256"] = hashlib.sha256(content(payload).encode()).hexdigest()
     if old and content(old) == content(payload):
         return False
@@ -204,6 +204,14 @@ def main():
     model = joblib.load(args.model)  # Decrypted trusted original, available only in CI.
     previous = json.loads(args.output.read_text(encoding="utf-8")) if args.output.exists() else None
     payload = build(observations, cells, model, now, url, previous)
+    payload['native_coordinate_mapping'] = [
+        {'grid_id': c['properties']['grid_id'],
+         'requested_latitude': c['properties']['latitude'], 'requested_longitude': c['properties']['longitude'],
+         'returned_latitude': r['latitude'], 'returned_longitude': r['longitude']}
+        for c, r in zip(cells, responses)]
+    encrypted = Path(__file__).resolve().parents[1]/'models/Extra_Trees_model.pkl.aesgcm'
+    if encrypted.exists():
+        payload['model_artifact_sha256'] = hashlib.sha256(encrypted.read_bytes()).hexdigest()
     changed = publish(payload, args.output)
     print(f"Open-Meteo: {len(cells)} native cells, {len(observations)} UTC hours, changed={changed}")
 

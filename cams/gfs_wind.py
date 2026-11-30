@@ -124,7 +124,8 @@ def refresh(output, cache, bounds=(98, 5, 103, 11), now=None, session=None, paus
             print(f"GFS decoded {len(frames)}/73 hourly frames", flush=True)
     latitudes, longitudes = axes
     payload = {"schema_version": 2, "dataset_id": "noaa_gfs_10m_wind", "provider": "NOAA NOMADS",
-               "model_run_time": run.isoformat(), "retrieved_at_utc": now.isoformat(),
+               "model_run_time": run.isoformat(), "retrieval_started_at_utc": now.isoformat(),
+               "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
                "window_start_utc": anchor.isoformat(), "window_end_utc": (anchor+timedelta(hours=72)).isoformat(),
                "native_resolution_degrees": .25, "height_m": 10, "unit": "m/s",
                "row_order": "south_to_north", "column_order": "west_to_east", "flattening": "row_major",
