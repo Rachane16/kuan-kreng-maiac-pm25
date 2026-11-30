@@ -38,7 +38,7 @@ class OpenMeteoTests(unittest.TestCase):
         self.assertIsNone(result["model_run_time"])
         self.assertEqual(len(result["datasets"]["cams_et_pm25"]["hours"]), 97)
         self.assertAlmostEqual(result["datasets"]["cams_et_pm25"]["hours"][0]["mean_value"], 1)
-        self.assertEqual(result["datasets"]["cams_direct_pm25"]["hours"][0]["mean_value"], 21)
+        self.assertAlmostEqual(result["datasets"]["cams_direct_pm25"]["hours"][0]["mean_value"], 21)
         self.assertAlmostEqual(result["datasets"]["cams_aod550"]["hours"][0]["mean_value"], .1)
 
     def test_missing_aod_keeps_direct(self):
