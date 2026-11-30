@@ -58,7 +58,9 @@ def backfill(start: date, end: date, boundary: Path, grid: Path, model: Path,
             else:
                 downloader = download_archive if archive else download_nrt
                 paths = [downloader(url, raw_dir / key, token, session) for url in urls]
-                process_files(paths, grid, boundary, model, output_dir)
+                old = json.loads(metadata_path.read_text(encoding="utf-8")) if metadata_path.exists() else {}
+                if not csv_path.exists() or sorted(old.get("hdf_files", [])) != sorted(p.name for p in paths):
+                    process_files(paths, grid, boundary, model, output_dir)
                 metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
                 days[key] = {"status": metadata["status"], "available_cells": metadata["available_cells"]}
                 print(f"{key}: {metadata['available_cells']} cells", flush=True)

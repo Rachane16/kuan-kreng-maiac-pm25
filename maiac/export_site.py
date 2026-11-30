@@ -59,6 +59,9 @@ def export_site(start: date, end: date, boundary_path: Path, grid_path: Path,
             frame = pd.read_csv(csv_path)
             valid = frame.loc[frame.aod_value.notna() & frame.predicted_pm25.notna()]
             record["status"] = metadata["status"]
+            record["source"] = metadata.get("source")
+            record["dataset_id"] = "maiac_et_pm25"
+            record["provisional"] = "MCD19A2N" in (metadata.get("source") or "")
             record["available_cells"] = int(len(valid))
             record["mean_pm25"] = round(float(valid.predicted_pm25.mean()), 2) if len(valid) else None
             record["cells"] = [[row.grid_id, round(float(row.aod_value), 4),
@@ -72,12 +75,17 @@ def export_site(start: date, end: date, boundary_path: Path, grid_path: Path,
         current += timedelta(days=1)
     if require_complete and any(item["status"] == "NotChecked" for item in days):
         raise ValueError("Backfill is incomplete; refusing to publish unchecked dates")
-    history_file.write_text(json.dumps({
+    payload = {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "start_date": start.isoformat(), "end_date": end.isoformat(),
         "source": "NASA MCD19A2/MCD19A2N AOD 470 nm",
         "grid_count": len(features), "days": days,
-    }, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    }
+    comparable = lambda value: {k: v for k, v in value.items() if k != "generated_at_utc"}
+    if comparable(payload) != comparable(previous):
+        temporary = history_file.with_suffix(".tmp")
+        temporary.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        temporary.replace(history_file)
     return grid_file, history_file
 
 
