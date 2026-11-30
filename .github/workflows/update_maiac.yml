@@ -46,7 +46,16 @@ jobs:
           python -m maiac.crypto_model decrypt
           --input models/Extra_Trees_model.pkl.aesgcm
           --output .private/Extra_Trees_model.pkl
+      - uses: actions/cache@v4
+        if: github.event.schedule == '23 * * * *' || (github.event_name == 'workflow_dispatch' && !inputs.forecast_only)
+        with:
+          path: |
+            data/raw/maiac
+            data/outputs
+          key: maiac-v2-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: maiac-v2-${{ runner.os }}-
       - name: Refresh rolling MAIAC data
+        # The original granules and processed metadata persist across hourly checks.
         if: github.event.schedule == '23 * * * *' || (github.event_name == 'workflow_dispatch' && !inputs.forecast_only)
         env:
           NASA_EARTHDATA_TOKEN: ${{ secrets.NASA_EARTHDATA_TOKEN }}
@@ -56,6 +65,7 @@ jobs:
           --grid data/boundaries/kkpsf_grid_1km.gpkg
           --model .private/Extra_Trees_model.pkl
       - name: Refresh rolling CAMS data
+        if: github.event.schedule != '23 * * * *' || github.event_name == 'workflow_dispatch'
         continue-on-error: true
         timeout-minutes: 30
         run: >-
@@ -63,14 +73,20 @@ jobs:
           --boundary data/boundaries/kkpsf_boundary.geojson
           --model .private/Extra_Trees_model.pkl
       - uses: actions/cache@v4
+        if: github.event.schedule != '23 * * * *' || github.event_name == 'workflow_dispatch'
         with:
           path: data/raw/gfs
           key: gfs-production-${{ runner.os }}-${{ github.run_id }}
           restore-keys: gfs-production-${{ runner.os }}-
       - name: Refresh NOAA GFS wind (retain last good snapshot on failure)
+        if: github.event.schedule != '23 * * * *' || github.event_name == 'workflow_dispatch'
         continue-on-error: true
         timeout-minutes: 15
         run: python -m cams.gfs_wind
+      # Bound only reproducible cache before actions/cache saves it.
+      - name: Bound native data cache
+        if: always()
+        run: python -m cams.prune_cache
       - name: Save verified site data
         run: |
           git config user.name 'github-actions[bot]'

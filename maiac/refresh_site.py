@@ -26,7 +26,7 @@ def refresh(end: date, days: int, boundary: Path, grid: Path, model: Path,
     current = start
     while current <= end:
         item = old_days.get(current.isoformat())
-        if (item is None or item.get("status") in {"NotPublished", "NotChecked"}
+        if (item is None or item.get("status") in {"NotPublished", "NotChecked"} or item.get("provisional")
                 or current >= end - timedelta(days=2)):
             to_check.append(current)
         current += timedelta(days=1)
@@ -40,7 +40,7 @@ def refresh(end: date, days: int, boundary: Path, grid: Path, model: Path,
 def main() -> None:
     parser = argparse.ArgumentParser(description="Refresh a rolling MAIAC dashboard")
     parser.add_argument("--end", type=date.fromisoformat,
-                        default=datetime.now(timezone.utc).date() - timedelta(days=1))
+                        default=datetime.now(timezone.utc).date())
     parser.add_argument("--days", type=int, default=92)
     parser.add_argument("--boundary", type=Path, required=True)
     parser.add_argument("--grid", type=Path, required=True)
