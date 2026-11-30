@@ -26,7 +26,9 @@ jobs:
           MODEL_DECRYPT_KEY_B64: ${{ secrets.MODEL_DECRYPT_KEY_B64 }}
         run: python -m maiac.crypto_model decrypt --input models/Extra_Trees_model.pkl.aesgcm --output .private/Extra_Trees_model.pkl
       - name: Real Open-Meteo and original Extra Trees inference
-        run: python -m cams.open_meteo --boundary data/boundaries/kkpsf_boundary.geojson --model .private/Extra_Trees_model.pkl
+        run: |
+          python -m cams.verify_model --model .private/Extra_Trees_model.pkl
+          python -m cams.open_meteo --boundary data/boundaries/kkpsf_boundary.geojson --model .private/Extra_Trees_model.pkl
       - uses: actions/cache@v4
         with:
           path: data/raw/gfs
