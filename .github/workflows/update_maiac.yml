@@ -2,10 +2,10 @@ name: Update MAIAC and CAMS dashboard
 
 on:
   schedule:
-    # 20:23 Asia/Bangkok. The latest UTC product day is checked every evening.
-    - cron: '23 13 * * *'
-    # CAMS cycles: 17:30 and 05:30 Asia/Bangkok; retry two hours later.
-    - cron: '30 10,12,22,0 * * *'
+    # MAIAC Standard/NRT checks hourly; existing product cache avoids redownloads.
+    - cron: '23 * * * *'
+    # Shared snapshots: Open-Meteo CAMS + NOAA availability check every 30 min.
+    - cron: '3,33 * * * *'
   workflow_dispatch:
     inputs:
       forecast_only:
@@ -24,6 +24,7 @@ permissions:
 
 jobs:
   refresh-and-publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -46,7 +47,7 @@ jobs:
           --input models/Extra_Trees_model.pkl.aesgcm
           --output .private/Extra_Trees_model.pkl
       - name: Refresh rolling MAIAC data
-        if: github.event.schedule == '23 13 * * *' || (github.event_name == 'workflow_dispatch' && !inputs.forecast_only)
+        if: github.event.schedule == '23 * * * *' || (github.event_name == 'workflow_dispatch' && !inputs.forecast_only)
         env:
           NASA_EARTHDATA_TOKEN: ${{ secrets.NASA_EARTHDATA_TOKEN }}
         run: >-
@@ -57,19 +58,19 @@ jobs:
       - name: Refresh rolling CAMS data
         continue-on-error: true
         timeout-minutes: 30
-        env:
-          CAMS_ADS_TOKEN: ${{ secrets.CAMS_ADS_TOKEN }}
-          FORECAST_ONLY: ${{ github.event.schedule != '23 13 * * *' && (github.event_name != 'workflow_dispatch' || inputs.forecast_only) }}
-        run: |
-          if [ -n "$CAMS_ADS_TOKEN" ]; then
-            args=()
-            if [ "$FORECAST_ONLY" = 'true' ]; then args+=(--forecast-only); fi
-            python -m cams.refresh \
-              --boundary data/boundaries/kkpsf_boundary.geojson \
-              --model .private/Extra_Trees_model.pkl "${args[@]}"
-          else
-            echo 'CAMS secret is not configured; retaining the published CAMS history.'
-          fi
+        run: >-
+          python -m cams.open_meteo
+          --boundary data/boundaries/kkpsf_boundary.geojson
+          --model .private/Extra_Trees_model.pkl
+      - uses: actions/cache@v4
+        with:
+          path: data/raw/gfs
+          key: gfs-production-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: gfs-production-${{ runner.os }}-
+      - name: Refresh NOAA GFS wind (retain last good snapshot on failure)
+        continue-on-error: true
+        timeout-minutes: 15
+        run: python -m cams.gfs_wind
       - name: Save verified site data
         run: |
           git config user.name 'github-actions[bot]'
